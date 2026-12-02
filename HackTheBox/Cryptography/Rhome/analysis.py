@@ -1,0 +1,34 @@
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import unpad
+from Crypto.Util.number import long_to_bytes
+
+from sage.all import IntegerModRing, Mod, discrete_log
+import hashlib
+
+p = 76425647711739253813015621628087722477382493000552442275690660990995763115090764800025228070711007926829166947870944074664580125611489262807054484458714541871151759523
+g = 46390268080272515947417202990184061924905045645784593501611771708251597723626680581161719721526960585431667136553177281233761429680536129510074614966358109810260778019
+A = 66289504711614089302479865291385858865708836965733577479825581344367248013688072987104485764119731808130947668111836511867329846959884224521180656172390777299158806155
+B = 38942448635022470067419043570820158858192862956778366791325134959073162869870580321628789561101007154484865655350089833210908947874923590178657684332087814497323843936
+encrypted = bytes.fromhex("875f06f88056456a64941f003c3e7ea4")
+
+def get_shared_secret() -> int:
+  R = IntegerModRing(p)
+  o = R(g).multiplicative_order()
+  a = discrete_log(Mod(A, p), Mod(g, p), ord=o)
+  return pow(B, a, p)
+
+def get_key(ss: int) -> bytes:
+  shared_bytes = long_to_bytes(ss)
+  hash = hashlib.sha256(shared_bytes).digest()
+  return hash[:16]
+
+def decrypt(key: bytes, ciphertext: bytes) -> bytes:
+  cipher = AES.new(key, AES.MODE_ECB)
+  plaintext = cipher.decrypt(ciphertext)
+  return unpad(plaintext, 16)
+
+if __name__ == "__main__":
+  ss = get_shared_secret()
+  key = get_key(ss)
+  plaintext = decrypt(key, encrypted)
+  print("Plaintext:", plaintext)
